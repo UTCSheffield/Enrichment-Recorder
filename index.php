@@ -54,6 +54,11 @@ if ($action === 'auth_logout') {
     exit;
 }
 
+if ($action === 'download_data') {
+    (new \App\Controller\DataDownloadController())->handle();
+    exit;
+}
+
 $role = Auth::role();
 
 if ($action) {

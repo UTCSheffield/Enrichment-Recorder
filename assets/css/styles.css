@@ -135,6 +135,14 @@ body {
     text-align: center;
 }
 
+.auth-download {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+}
+
+.auth-page { overflow-y: auto; }
+
 /* Layout */
 .app-root {
     display: flex;

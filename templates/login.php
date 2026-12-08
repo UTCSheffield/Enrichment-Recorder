@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=0" />
     <title>Enrichment Activity Recorder — Login</title>
-    <link rel="stylesheet" href="/assets/css/styles.css?v=1.0.1">
+    <link rel="stylesheet" href="/assets/css/styles.css?v=1.0.2">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -44,6 +44,18 @@
                 </button>
             </form>
 
+            <div class="auth-download">
+                <button type="button" id="showDataDownload" class="btn-secondary" aria-expanded="false" aria-controls="dataDownloadPanel" style="width:100%; justify-content:center;">Download data</button>
+                <div id="dataDownloadPanel" hidden>
+                    <form id="dataDownloadForm" method="post" action="/?action=download_data" class="auth-form" autocomplete="off">
+                        <label for="dataDownloadPassword" class="auth-label">Download password</label>
+                        <input id="dataDownloadPassword" name="password" type="password" required>
+                        <button type="submit" class="btn-primary" style="justify-content:center;">Download CSV</button>
+                        <p id="dataDownloadStatus" role="status" aria-live="polite" class="form-help"></p>
+                    </form>
+                </div>
+            </div>
+
             <div class="auth-footnote">
                 <span>Tip: Ask your administrator for the correct password.</span>
             </div>
@@ -51,6 +63,8 @@
     </div>
 </div>
 
+<script src="/assets/js/attendance-export.js?v=1" defer></script>
+<script src="/assets/js/login-download.js?v=1" defer></script>
 <script>
     (function() {
         const root = document.documentElement;
