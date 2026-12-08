@@ -470,7 +470,44 @@
     }
 
     function processAndDownloadCsv(rawData, filename) {
-        window.AttendanceExport.download(rawData, activityScope, filename);
+        // 1. Get all unique weeks and sort them
+        const weeksSet = new Set();
+        rawData.forEach(r => weeksSet.add(r.week_start));
+        const weeks = Array.from(weeksSet).sort();
+
+        // 2. Map attendance data
+        const attendanceMap = {};
+        rawData.forEach(r => {
+            if (!attendanceMap[r.student_id ?? r.student_name]) {
+                attendanceMap[r.student_id ?? r.student_name] = {
+                    name: r.student_name,
+                    weeks: {},
+                    total: 0
+                };
+            }
+            const count = parseInt(r.count);
+            attendanceMap[r.student_id ?? r.student_name].weeks[r.week_start] = (attendanceMap[r.student_id ?? r.student_name].weeks[r.week_start] || 0) + count;
+            attendanceMap[r.student_id ?? r.student_name].total += count;
+        });
+
+        // 3. Build CSV
+        let csv = 'Student Name,' + weeks.map(w => `${activityScope === "event" ? "" : "W/C "}${formatCsvDate(w)}`).join(',') + `,Total ${activityScope === 'event' ? 'Events' : 'Sessions'} Attended\n`;
+
+        // Sort students by name
+        const studentNames = Object.keys(attendanceMap).sort((a,b) => attendanceMap[a].name.localeCompare(attendanceMap[b].name));
+
+        studentNames.forEach(name => {
+            const data = attendanceMap[name];
+            const weekCols = weeks.map(w => data.weeks[w] || 0).join(',');
+            csv += `"${data.name.replaceAll('"', '""')}",${weekCols},${data.total}\n`;
+        });
+
+        const blob = new Blob([csv], { type: 'text/csv' });
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${activityScope === 'whole_school' ? 'archived_whole_school' : activityScope}_${filename}`;
+        a.click();
     }
 
     function loadSettings() {

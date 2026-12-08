@@ -50,7 +50,7 @@
                     <form id="dataDownloadForm" method="post" action="/?action=download_data" class="auth-form" autocomplete="off">
                         <label for="dataDownloadPassword" class="auth-label">Download password</label>
                         <input id="dataDownloadPassword" name="password" type="password" required>
-                        <button type="submit" class="btn-primary" style="justify-content:center;">Download CSV</button>
+                        <button type="submit" class="btn-primary" style="justify-content:center;">Download backup</button>
                         <p id="dataDownloadStatus" role="status" aria-live="polite" class="form-help"></p>
                     </form>
                 </div>
@@ -63,8 +63,7 @@
     </div>
 </div>
 
-<script src="/assets/js/attendance-export.js?v=1" defer></script>
-<script src="/assets/js/login-download.js?v=1" defer></script>
+<script src="/assets/js/login-download.js?v=2" defer></script>
 <script>
     (function() {
         const root = document.documentElement;

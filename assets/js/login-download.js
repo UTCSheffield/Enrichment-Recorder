@@ -19,10 +19,19 @@
         password.value = '';
         try {
             const response = await fetch('/?action=download_data', {method: 'POST', body, cache: 'no-store', credentials: 'omit'});
-            const data = await response.json();
-            if (!response.ok || data.error) throw new Error(data.error || 'The download failed. Please try again.');
-            AttendanceExport.download(data.data.map(row => ({...row, count: row.attended})), 'normal', 'Attendance_Report.csv');
-            status.textContent = 'Attendance report downloaded.';
+            if (!response.ok) {
+                const error = await response.json().catch(() => ({}));
+                throw new Error(error.error || 'The backup download failed. Please try again.');
+            }
+            const url = URL.createObjectURL(await response.blob());
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') || '')?.[1] || 'enrichment-backup.json';
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 60000);
+            status.textContent = 'Complete backup downloaded.';
         } catch (error) {
             status.textContent = error.message || 'The download failed. Please try again.';
         } finally {

@@ -63,11 +63,23 @@ $db->exec("REPLACE INTO activity_year_groups (activity_id,year_group) VALUES (2,
 $db->prepare('REPLACE INTO settings (k,v) VALUES (?,?)')->execute(['backup-edge',str_repeat("Quote \\" and newline\\n Ω ",5000)]);''')
 original,headers=superadmin.call('backup')
 assert 'attachment;' in headers['Content-Disposition'] and headers['Cache-Control']=='no-store'
-envelope=json.loads(original)
-payload=json.loads(envelope['payload'])
 expected=snapshot(superadmin)
 assert len(expected)==9
 assert all(t['rows'] for t in expected.values()), 'Fixture must cover every table'
+# The login-page file must match the complete Super Admin snapshot and be restorable by the same endpoint.
+download_client=Client()
+download_request=urllib.request.Request(BASE+'?action=download_data',data=urllib.parse.urlencode({'password':'data123'}).encode())
+download_response=download_client.opener.open(download_request)
+assert 'attachment;' in download_response.headers['Content-Disposition'] and download_response.headers['Cache-Control']=='no-store'
+assert not download_response.headers.get('Set-Cookie')
+original=download_response.read()
+envelope=json.loads(original)
+assert envelope['format']=='enrichment-recorder-backup' and hashlib.sha256(envelope['payload'].encode()).hexdigest()==envelope['sha256']
+payload=json.loads(envelope['payload'])
+login_tables=payload['tables']
+for table in login_tables.values(): table['rows']=sorted(table['rows'],key=lambda r:json.dumps(r,sort_keys=True))
+assert login_tables==expected, 'Login-page backup differs from Super Admin backup'
+print('PASS: login-page backup matches Super Admin backup for every table and column')
 # Change every table, restore and compare every column of every row.
 php('foreach ($db->query("SHOW TABLES")->fetchAll(PDO::FETCH_COLUMN) as $t) $db->exec("DELETE FROM `$t`");')
 empty_file,_=superadmin.call('backup')

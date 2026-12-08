@@ -33,7 +33,7 @@ When you open the site, you’ll be prompted for a password. The password you en
 
 These shared passwords are configured in `.env`.
 
-The login page also has **Download data**. Enter the separate download password, hardcoded as `data123` in `src/Controller/DataDownloadController.php`, to download the same Activities attendance CSV as **Export attendance** in Statistics. This password is independent of `.env` and does not sign in to any account. The download uses the same data query and CSV formatter as the main-page export.
+The login page also has **Download data**. Enter the separate download password, hardcoded as `data123` in `src/Controller/DataDownloadController.php`, to download the same complete, restorable JSON backup as the Super Admin **Backup** button. This includes every application table and all students, activities, events, attendance, archived records and settings. This password is independent of `.env` and does not sign in to any account. The download uses the same backup generator, database locks and 128 MiB limit as the Super Admin backup.
 
 If only Super Admin sign-in fails, sign in as a normal Admin and open **Settings → Super Admin sign-in check**. It reports whether the running web app received a missing, empty, default, conflicting, or configured Super Admin password. **Check password** compares the expected password against this server without changing passwords, signing in as Super Admin, or displaying stored passwords. The App code ID helps identify different application versions serving requests. A password present in the host’s `.env` still needs to be forwarded by the deployment’s Compose configuration; an older/custom configuration can pass the three original role passwords while omitting `SUPER_ADMIN_PASSWORD`.
 

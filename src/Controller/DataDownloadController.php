@@ -2,7 +2,7 @@
 namespace App\Controller;
 
 use App\Database;
-use App\Model\Attendance;
+use App\Backup;
 
 final class DataDownloadController {
     // Deliberately independent of .env and all account passwords.
@@ -23,12 +23,25 @@ final class DataDownloadController {
             echo json_encode(['error' => 'Incorrect download password.']);
             return;
         }
+        ini_set('memory_limit', '768M');
+        set_time_limit(300);
+        $db = null;
+        $locks = [];
         try {
-            // Identical data to the default Activities "Export attendance" button.
-            echo json_encode(['data' => Attendance::getExportData(Database::getConnection(false), 'normal')], JSON_THROW_ON_ERROR);
+            $db = Database::getConnection(false);
+            foreach (['er_schema_migration', 'er_roster_write'] as $lock) {
+                if (!$db->query("SELECT GET_LOCK('$lock', 10)")->fetchColumn()) throw new \RuntimeException('Another database change is in progress. Please retry.');
+                $locks[] = $lock;
+            }
+            // Use the same complete, restorable snapshot as Super Admin's Backup button.
+            $file = Backup::download($db);
+            header('Content-Disposition: attachment; filename="enrichment-backup-' . gmdate('Y-m-d-His') . '.json"');
+            echo $file;
         } catch (\Throwable $error) {
             http_response_code(500);
-            echo json_encode(['error' => 'The attendance report could not be downloaded. Please try again.']);
+            echo json_encode(['error' => 'The backup could not be downloaded. Please try again.']);
+        } finally {
+            foreach (array_reverse($locks) as $lock) $db->query("SELECT RELEASE_LOCK('$lock')");
         }
     }
 }

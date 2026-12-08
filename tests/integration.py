@@ -4,6 +4,7 @@ KEEP_TEST_APP=1 retains the fixture app at localhost:8081 for browser QA.
 """
 import http.client
 import http.cookiejar
+import hashlib
 import json
 import os
 import subprocess
@@ -86,7 +87,7 @@ $db->exec("INSERT INTO settings VALUES ('fixture','Keep setting')");
     assert legacy['scope']=='normal' and legacy['id']==1 and legacy['description']=='Keep description'
     assert legacy['student_meta']['1']=={'mandatory':1,'note':'Keep note'}
     assert admin.request('get_stats')['stats']['students']=={'1':1}
-    # Login-page download is independent of account passwords, and grants no account access.
+    # Login-page backup is independent of account passwords, and grants no account access.
     downloader=Client()
     downloader.request('download_data',status=405,password='data123')
     for password in ['', 'wrong', 'qa-admin', 'qa-super']:
@@ -95,16 +96,22 @@ $db->exec("INSERT INTO settings VALUES ('fixture','Keep setting')");
     downloader.request('download_data',post=True,status=403,**{'password[]':'data123'})
     download=downloader.opener.open(BASE+'?action=download_data',urllib.parse.urlencode({'password':'data123'}).encode())
     assert download.headers['Cache-Control']=='no-store' and not download.headers.get('Set-Cookie')
+    assert 'enrichment-backup-' in download.headers['Content-Disposition'] and '.json' in download.headers['Content-Disposition']
     downloaded=json.loads(download.read())
-    assert downloaded['data']==admin.request('get_export_stats')['data']
-    assert downloader.request('download_data',post=True,password='data123',scope='event')['data']==downloaded['data']
+    assert downloaded['format']=='enrichment-recorder-backup' and downloaded['version']==1
+    assert hashlib.sha256(downloaded['payload'].encode()).hexdigest()==downloaded['sha256']
+    backup_tables=json.loads(downloaded['payload'])['tables']
+    assert len(backup_tables)==9 and len(backup_tables['students']['rows'])==3
+    assert len(backup_tables['attendance']['rows'])==1
+    scoped=downloader.request('download_data',post=True,password='data123',scope='event')
+    assert json.loads(scoped['payload'])['tables']==backup_tables
     for action in ['get_state','get_export_stats','backup']:
         downloader.request(action,status=401)
     login_html=downloader.opener.open(BASE+'?action=auth_login',urllib.parse.urlencode({'password':'data123'}).encode()).read().decode()
     assert 'Incorrect password' in login_html
     downloader.request('get_state',status=401)
     assert 'Download data' in login_html and 'data123' not in login_html
-    print('PASS: hardcoded login-page download, export parity, rejected passwords/methods and no account access')
+    print('PASS: hardcoded login-page complete backup, checksum/all-table coverage, rejected passwords/methods and no account access')
     assert superadmin.request('get_state',scope='whole_school')['activities']==[]
     for client in [admin,head,teacher]:
         client.request('get_state',scope='whole_school',status=403)
