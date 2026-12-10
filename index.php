@@ -70,6 +70,16 @@ if ($action) {
         exit;
     }
 
+    if ($action === 'download_school_report') {
+        $db = \App\Database::getConnection(false);
+        $db->beginTransaction();
+        header('Content-Type: text/csv; charset=utf-8');
+        header('Content-Disposition: attachment; filename="Whole_School_Attendance.csv"');
+        header('Cache-Control: no-store');
+        \App\Model\Attendance::writeSchoolReport($db, fopen('php://output', 'wb'));
+        $db->commit();
+        exit;
+    }
     if (in_array($action, ['backup', 'restore'], true)) {
         (new \App\Controller\BackupController())->handle($action);
         exit;

@@ -111,6 +111,9 @@ if ($role === 'head') $roleLabel = 'Head of Subject';
             </div>
             
             <div id="statsArea" class="stats-container" style="display:none; padding: 24px;">
+                <form method="get" style="display:flex; justify-content:flex-end; margin-bottom:16px;">
+                    <button class="btn-secondary" name="action" value="download_school_report" title="All-time attendance across all activities">Download whole-school report</button>
+                </form>
                 <div class="stats-grid">
                     <div class="stat-card">
                         <h3>Total Students</h3>

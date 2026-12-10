@@ -5,6 +5,28 @@ namespace App\Model;
 use PDO;
 
 class Attendance {
+    public static function writeSchoolReport(PDO $db, $out): void {
+        $activities = $db->query("SELECT id, name FROM activities WHERE scope = 'normal' ORDER BY name, id")->fetchAll(PDO::FETCH_KEY_PAIR);
+        $counts = $db->query("SELECT att.student_id, att.activity_id, COUNT(*) AS sessions
+            FROM attendance att JOIN activities a ON a.id = att.activity_id
+            WHERE a.scope = 'normal' AND att.present = 1 GROUP BY att.student_id, att.activity_id");
+        $byStudent = [];
+        foreach ($counts as $mark) {
+            $byStudent[$mark['student_id']][$mark['activity_id']] = (int)$mark['sessions'];
+        }
+        $safeLabel = static fn(string $value): string =>
+            preg_match('/^(?:[\t\r\n]|\s*[=+@-])/u', $value) ? "'" . $value : $value;
+        fwrite($out, "\xEF\xBB\xBF");
+        fputcsv($out, ['Student Name', ...array_map($safeLabel, array_values($activities)), 'Total Sessions Attended'], ',', '"', '', "\r\n");
+        foreach ($db->query('SELECT id, name FROM students ORDER BY name, id') as $student) {
+            $sessions = $byStudent[$student['id']] ?? [];
+            $row = [$safeLabel($student['name'])];
+            foreach ($activities as $id => $name) $row[] = $sessions[$id] ?? 0;
+            $row[] = array_sum($sessions);
+            fputcsv($out, $row, ',', '"', '', "\r\n");
+        }
+    }
+
     private static function source(PDO $db, string $scope): string {
         if (!in_array($scope, ['normal', 'whole_school', 'event'], true)) throw new \InvalidArgumentException('Invalid scope');
         if ($scope === 'event') return "(SELECT e.student_id,e.event_id AS activity_id,a.event_date AS week_start,1 AS session_index,e.present,p.name AS student_name,p.year_group FROM event_attendance e JOIN activities a ON a.id=e.event_id JOIN event_participants p ON p.event_id=e.event_id AND p.student_id=e.student_id WHERE a.scope='event')";
