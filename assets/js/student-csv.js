@@ -2,8 +2,7 @@
 (function (root) {
     const fields = {
         name: 'Full name', first_name: 'First name', last_name: 'Last name',
-        year_group: 'Year group', pp: 'Pupil Premium (PP)', fsm_ever: 'FSM Ever',
-        gender: 'Gender', sen_status: 'SEN Status'
+        year_group: 'Year group', gender: 'Gender'
     };
     function parse(text) {
         text = text.replace(/^\uFEFF/, '');
@@ -41,8 +40,7 @@
         name: ['name', 'fullname', 'studentname', 'pupilname'],
         first_name: ['firstname', 'forename', 'forenames', 'givenname'],
         last_name: ['lastname', 'surname', 'familyname'],
-        year_group: ['year', 'yeargroup', 'schoolyear'], pp: ['pp', 'pupilpremium', 'pupilpremiumindicator'],
-        fsm_ever: ['fsm', 'fsmever', 'fsmever6'], gender: ['gender', 'sex'], sen_status: ['sen', 'senstatus']
+        year_group: ['year', 'yeargroup', 'schoolyear'], gender: ['gender', 'sex']
     };
     function infer(records, hasHeader) {
         const headers = records[0].cells.map(normaliseHeader);
@@ -83,7 +81,7 @@
             }
             if (!name.trim()) throw new Error(`Row ${record.line}: name required`);
             const row = { row_number: record.line, name: name.trim(), year_group: cell('year_group') ?? '9' };
-            for (const field of ['pp', 'fsm_ever', 'gender', 'sen_status']) {
+            for (const field of ['gender']) {
                 const value = cell(field); if (value !== undefined) row[field] = value;
             }
             return row;

@@ -316,10 +316,7 @@ if ($role === 'head') $roleLabel = 'Head of Subject';
 
                 <div class="student-characteristics">
                     <?php foreach ([
-                        'pp' => ['Pupil Premium (PP)', ['1' => 'True', '0' => 'False']],
-                        'fsm_ever' => ['FSM Ever', ['1' => 'True', '0' => 'False']],
                         'gender' => ['Gender', ['F' => 'Female', 'M' => 'Male', 'O' => 'Other']],
-                        'sen_status' => ['SEN Status', ['none' => 'No special educational needs', 'sen' => 'Special educational needs']],
                     ] as $field => [$label, $options]): ?>
                     <div class="form-group">
                         <label for="student_<?php echo $field; ?>"><?php echo $label; ?></label>
@@ -366,7 +363,7 @@ if ($role === 'head') $roleLabel = 'Head of Subject';
                 <label class="checkbox-label"><input type="checkbox" id="csvHasHeader"> First row contains column headings</label>
                 <div class="form-group"><label for="csvNameOrder">Full-name order (names without a comma)</label><select id="csvNameOrder"><option value="first_last">First name then surname</option><option value="last_first">Surname then first name</option></select></div>
                 <div id="csvMappings" class="student-characteristics"></div>
-                <p class="form-help">Unmapped fields are Not recorded. A blank mapped SEN cell means no needs. Unmapped year group defaults to Year 9.</p>
+                <p class="form-help">Unmapped fields are Not recorded. Unmapped year group defaults to Year 9.</p>
                 <p id="csvImportSummary" aria-live="polite"></p>
                 <p id="csvImportError" role="alert" hidden></p>
                 <div class="csv-preview-scroll"><table class="students-table" id="csvPreview"></table></div>
@@ -410,6 +407,10 @@ if ($role === 'head') $roleLabel = 'Head of Subject';
                     <label>Departments</label>
                     <div id="departmentSelector" class="tags-input-container" style="padding: 8px; gap: 8px;">
                         <!-- Will be populated by JS -->
+                    </div>
+                    <div id="eventCustomCategoryField" hidden>
+                        <label for="eventCustomCategory">Other category</label>
+                        <input id="eventCustomCategory" maxlength="255" pattern="[^,]*" title="Enter one category without commas">
                     </div>
                     <input type="hidden" id="activityDepartmentInput" name="department">
                 </div>
@@ -646,10 +647,10 @@ if ($role === 'head') $roleLabel = 'Head of Subject';
 
 <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/plugins/weekSelect/weekSelect.js"></script>
-<script src="/assets/js/student-csv.js?v=1" defer></script>
+<script src="/assets/js/student-csv.js?v=2" defer></script>
 <script src="/assets/js/student-picker.js?v=1" defer></script>
-<script src="/assets/js/event-form.js?v=3" defer></script>
-<script src="/assets/js/app.js?v=9" defer></script>
+<script src="/assets/js/event-form.js?v=4" defer></script>
+<script src="/assets/js/app.js?v=10" defer></script>
 <script src="/assets/js/backup.js?v=2" defer></script>
 <script src="/assets/js/auth-check.js?v=2" defer></script>
 </body>

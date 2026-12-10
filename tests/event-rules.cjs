@@ -1,11 +1,8 @@
 const assert=require('node:assert/strict');
 const {calculate}=require('../assets/js/event-form.js');
 const students=[{id:1,year_group:9},{id:2,year_group:10},{id:3,year_group:11},{id:4,year_group:9}];
-const rules={year_groups:[9,10],mandatory_year_groups:[9],manual_student_ids:[2],included_student_ids:[],excluded_student_ids:[1]};
-assert.deepEqual(calculate(students,rules).map(s=>[s.id,s.mandatory]),[[1,false],[2,false],[4,true]]);
-assert.deepEqual(calculate(students,{...rules,included_student_ids:[2,3]}).map(s=>[s.id,s.mandatory]),[[1,false],[2,true],[4,true]]);
-assert.deepEqual(calculate(students,{...rules,mandatory_year_groups:[],manual_student_ids:[],excluded_student_ids:[1]}).map(s=>[s.id,s.mandatory]),[[1,false],[2,false],[4,false]]);
-assert.deepEqual(calculate(students,{...rules,manual_student_ids:[2,3]}).map(s=>[s.id,s.mandatory]),[[1,false],[2,false],[3,false],[4,true]]);
-assert.deepEqual(calculate(students,{...rules,manual_student_ids:[3],included_student_ids:[3]}).map(s=>[s.id,s.mandatory]),[[1,false],[2,false],[3,true],[4,true]]);
-assert.deepEqual(calculate(students,{...rules,year_groups:[],mandatory_year_groups:[],manual_student_ids:[3],included_student_ids:[3]}).map(s=>[s.id,s.mandatory]),[[3,true]]);
-console.log('PASS: automatic year roster, individual assignments across years, manual-only roster, mandatory precedence and exclusions');
+const roster=(years,extras,excluded)=>calculate(students,{year_groups:years,manual_student_ids:extras,roster_exclusions:excluded}).map(s=>s.id);
+assert.deepEqual(roster([9],[3],[1]),[3,4]);
+assert.deepEqual(roster([], [3], []),[3]);
+assert.deepEqual(roster([9],[4],[]),[1,4]);
+console.log('PASS: selected years, exclusions and independent invitations');

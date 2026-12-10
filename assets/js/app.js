@@ -434,11 +434,12 @@
             const count = depts[dept];
             const tr = document.createElement('tr');
             tr.innerHTML = `
-                <td>${dept}</td>
+                <td></td>
                 <td>${count}</td>
-                <td><button class="btn-sm download-dept-btn" data-dept="${dept}">Download CSV</button></td>
+                <td><button class="btn-sm download-dept-btn">Download CSV</button></td>
             `;
             
+            tr.cells[0].textContent = dept;
             tr.querySelector('.download-dept-btn').onclick = async (e) => {
                 e.stopPropagation();
                 await downloadDepartmentCsv(dept);
@@ -970,6 +971,9 @@
     let selectedDepartments = new Set(['Other']);
 
     function renderDepartmentSelector() {
+        const custom = activityScope === 'event' && selectedDepartments.has('Other');
+        q('#eventCustomCategoryField').hidden = !custom;
+        q('#eventCustomCategory').disabled = !custom;
         departmentSelector.innerHTML = '';
         departments.forEach(dept => {
             const chip = document.createElement('div');
@@ -1022,7 +1026,7 @@
         }
         const act = state.activities.find(x => x.id == selectedActivity);
         const sessions = activityScope === 'event' ? 1 : act.sessions_per_week;
-        const showMandatory = !!Number(act.all_students_mandatory) || (act.has_mandatory === undefined ? true : !!Number(act.has_mandatory));
+        const showMandatory = activityScope !== 'event' && (!!Number(act.all_students_mandatory) || (act.has_mandatory === undefined ? true : !!Number(act.has_mandatory)));
         currentRegisterHasMandatory = showMandatory;
 
         // Filter students based on activity association
@@ -1185,7 +1189,8 @@
         const id = activityIdInput.value;
         const name = activityNameInput.value.trim();
         const description = activityDescriptionInput.value.trim();
-        const department = activityDepartmentInput.value;
+        const department = activityScope === 'event' && selectedDepartments.has('Other')
+            ? q('#eventCustomCategory').value.trim() || 'Other' : activityDepartmentInput.value;
         const sessions = activitySessionsInput.value;
         const has_mandatory = activityHasMandatoryInput && activityHasMandatoryInput.checked ? 1 : 0;
 
@@ -1248,6 +1253,7 @@
         deleteActivityBtn.style.display = 'none';
 
         selectedDepartments.clear();
+        q('#eventCustomCategory').value = '';
         selectedDepartments.add('Other');
         renderDepartmentSelector();
 
@@ -1275,7 +1281,11 @@
         deleteActivityBtn.style.display = can.admin ? 'block' : 'none';
 
         selectedDepartments.clear();
-        if (act.department) {
+        q('#eventCustomCategory').value = '';
+        if (activityScope === 'event' && act.department && !act.department.split(',').every(d => departments.includes(d.trim()))) {
+            selectedDepartments.add('Other');
+            q('#eventCustomCategory').value = act.department;
+        } else if (act.department) {
             act.department.split(',').forEach(d => selectedDepartments.add(d.trim()));
         } else {
             selectedDepartments.add('Other');
@@ -1308,7 +1318,7 @@
         if (form) form.reset();
     }
 
-    const studentCharacteristicFields = ['pp', 'fsm_ever', 'gender', 'sen_status'];
+    const studentCharacteristicFields = ['gender'];
     function setStudentCharacteristics(student) {
         studentCharacteristicFields.forEach(field => {
             const control = q(`#student_${field}`);
@@ -1920,13 +1930,13 @@
         }
         q('#confirmCsvImport').disabled = !csvRows.length || csvBusy;
         const table = q('#csvPreview'); table.replaceChildren();
-        const headers = ['CSV row', 'Name', 'Year', 'PP', 'FSM', 'Gender', 'SEN'];
+        const headers = ['CSV row', 'Name', 'Year', 'Gender'];
         const thead = table.createTHead().insertRow();
         headers.forEach(text => { const th = document.createElement('th'); th.textContent = text; thead.appendChild(th); });
         const tbody = table.createTBody();
         csvRows.slice(0, 10).forEach(row => {
             const tr = tbody.insertRow();
-            [row.row_number, row.name, row.year_group, row.pp || 'Not recorded', row.fsm_ever || 'Not recorded', row.gender || 'Not recorded', row.sen_status === '' ? 'No needs' : (row.sen_status ?? 'Not recorded')].forEach(value => { tr.insertCell().textContent = value; });
+            [row.row_number, row.name, row.year_group, row.gender || 'Not recorded'].forEach(value => { tr.insertCell().textContent = value; });
         });
     }
     function renderCsvMappings() {

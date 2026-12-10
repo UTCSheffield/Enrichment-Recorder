@@ -1,4 +1,4 @@
-Name,Year Group,PP,FSM,GENDER,SEN
-"DOE, John",y11,T,F,M,No Special Educational Need
-"SMITH, Jane",y10,F,T,F,Special Educational Needs
-"O'NEILL, Alex",year 9,T,F,O,
+Name,Year Group,GENDER
+"DOE, John",y11,M
+"SMITH, Jane",y10,F
+"O'NEILL, Alex",year 9,O

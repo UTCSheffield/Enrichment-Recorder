@@ -26,7 +26,13 @@ final class Event {
     }
 
     public static function rules(array $activity): array {
-        return json_decode($activity['event_rules'] ?? '{}', true) ?: [];
+        $stored = json_decode($activity['event_rules'] ?? '{}', true) ?: [];
+        // Legacy exclusions changed mandatory status only, never roster membership.
+        return [
+            'year_groups' => $stored['year_groups'] ?? [],
+            'manual_student_ids' => $stored['manual_student_ids'] ?? [],
+            'roster_exclusions' => $stored['roster_exclusions'] ?? [],
+        ];
     }
 
     public static function save(PDO $db, array $input, ?array $previous = null): int {
@@ -41,21 +47,18 @@ final class Event {
         }
         $old = $previous ? self::rules($previous) : [];
         $rules = [];
-        foreach (['year_groups','mandatory_year_groups','manual_student_ids','included_student_ids','excluded_student_ids'] as $field) {
+        foreach (['year_groups','manual_student_ids','roster_exclusions'] as $field) {
             $rules[$field] = self::listIds($input[$field] ?? $old[$field] ?? [], $field, str_contains($field, 'year_groups'));
         }
         if (!$rules['year_groups'] && !$rules['manual_student_ids']) throw new InvalidArgumentException('Select at least one eligible year group or individual student');
-        if (array_diff($rules['mandatory_year_groups'], $rules['year_groups'])) throw new InvalidArgumentException('Mandatory years must be eligible');
-        if (array_intersect($rules['included_student_ids'], $rules['excluded_student_ids'])) throw new InvalidArgumentException('A student cannot be both included and excluded');
+        if (array_intersect($rules['manual_student_ids'], $rules['roster_exclusions'])) throw new InvalidArgumentException('A student cannot be both included and excluded');
         $changed = !$previous || $rules != $old;
         // Unchanged historical rules can refer to students who have since left or changed year.
         if ($changed) {
             $students = $db->query('SELECT id,year_group FROM students')->fetchAll();
             if (array_diff($rules['manual_student_ids'], array_column($students, 'id'))) throw new InvalidArgumentException('Selected students must exist in the school directory');
-            $enrolled = array_column(array_filter($students, fn($s) => in_array((int)$s['year_group'], $rules['year_groups'], true) || in_array((int)$s['id'], $rules['manual_student_ids'], true)), 'id');
-            foreach (['included_student_ids','excluded_student_ids'] as $field) {
-                if (array_diff($rules[$field], $enrolled)) throw new InvalidArgumentException('Attendance overrides must belong to assigned students');
-            }
+            $enrolled = array_column(array_filter($students, fn($s) => in_array((int)$s['year_group'], $rules['year_groups'], true)), 'id');
+            if (array_diff($rules['roster_exclusions'], $enrolled)) throw new InvalidArgumentException('Exclusions must belong to a selected year group');
         }
         $description = $input['description'] ?? $previous['description'] ?? '';
         $department = $input['department'] ?? $previous['department'] ?? 'Other';
@@ -63,7 +66,7 @@ final class Event {
             $id = (int)$previous['id'];
             $db->prepare('UPDATE activities SET name=?, description=?, department=?, event_date=?, event_rules=? WHERE id=?')->execute([$name,$description,$department,$date,json_encode($rules),$id]);
         } else {
-            $db->prepare("INSERT INTO activities (name,description,department,scope,sessions_per_week,has_mandatory,event_date,event_rules) VALUES (?,?,?,'event',1,1,?,?)")->execute([$name,$description,$department,$date,json_encode($rules)]);
+            $db->prepare("INSERT INTO activities (name,description,department,scope,sessions_per_week,has_mandatory,event_date,event_rules) VALUES (?,?,?,'event',1,0,?,?)")->execute([$name,$description,$department,$date,json_encode($rules)]);
             $id = (int)$db->lastInsertId();
         }
         if ($changed || $date >= self::today()) self::rebuild($db, $id, $rules);
@@ -77,10 +80,8 @@ final class Event {
         foreach ($students as $student) {
             $sid = (int)$student['id']; $year = (int)$student['year_group'];
             if (!in_array($year, $rules['year_groups'], true) && !in_array($sid, $rules['manual_student_ids'], true)) continue;
-            $byYear = in_array($year, $rules['mandatory_year_groups'], true);
-            $included = in_array($sid, $rules['included_student_ids'], true);
-            $excluded = in_array($sid, $rules['excluded_student_ids'], true);
-            $save->execute([$id,$sid,$student['name'],$year,($byYear || $included) && !$excluded ? 1 : 0]);
+            if (in_array($sid, $rules['roster_exclusions'], true)) continue;
+            $save->execute([$id,$sid,$student['name'],$year,0]);
         }
     }
 
@@ -91,8 +92,8 @@ final class Event {
             $rules = self::rules($event);
             $students = $db->query('SELECT id,year_group FROM students')->fetchAll();
             $rules['manual_student_ids'] = array_values(array_intersect($rules['manual_student_ids'], array_column($students, 'id')));
-            $enrolled = array_column(array_filter($students, fn($s) => in_array((int)$s['year_group'], $rules['year_groups'], true) || in_array((int)$s['id'], $rules['manual_student_ids'], true)), 'id');
-            foreach (['included_student_ids','excluded_student_ids'] as $field) $rules[$field] = array_values(array_intersect($rules[$field], $enrolled));
+            $enrolled = array_column(array_filter($students, fn($s) => in_array((int)$s['year_group'], $rules['year_groups'], true)), 'id');
+            $rules['roster_exclusions'] = array_values(array_intersect($rules['roster_exclusions'], $enrolled));
             $db->prepare('UPDATE activities SET event_rules=? WHERE id=?')->execute([json_encode($rules), $event['id']]);
             self::rebuild($db, (int)$event['id'], $rules);
         }

@@ -132,11 +132,11 @@ $db->exec("INSERT INTO attendance (student_id,activity_id,week_start,session_ind
     assert archived['activities'][0]['recorded_weeks']==['2026-09-07']
     for action,data in [('create_activity',{}),('update_activity',dict(id=2)),('delete_activity',dict(id=2)),('toggle_attendance',dict(activity_id=2,student_id=1)),('update_activity_student',dict(activity_id=2,student_id=1)),('update_student',dict(activity_id=2,id=1)),('delete_student',dict(id=1)),('import_students',dict(rows='[]')),('save_setting',dict(k='x',v='y'))]:
         superadmin.request(action,post=True,status=403,scope='whole_school',**data)
-    school = dict(scope='event',name='Assembly',description='One time',department='Science',event_date=future,year_groups='9,10',mandatory_year_groups='9',manual_student_ids='2')
+    school = dict(scope='event',name='Assembly',description='One time',department='Science',event_date=future,year_groups='9,10',manual_student_ids='2')
     aid = superadmin.request('create_activity',post=True,**school)['id']
     def activity(): return next(a for a in superadmin.request('get_state',scope='event')['activities'] if a['id']==aid)
     assert sorted(activity()['student_ids'])==[1,2]
-    assert activity()['student_meta']['1']['mandatory']==1 and activity()['student_meta']['2']['mandatory']==0
+    assert all(not p['mandatory'] for p in activity()['participants'])
     for client in [admin,head,teacher]:
         client.request('get_state',scope='event',status=403)
         for action, post, data in [
@@ -148,19 +148,17 @@ $db->exec("INSERT INTO attendance (student_id,activity_id,week_start,session_ind
             client.request(action,post=post,status=403,**data)
     def edit(**fields): return superadmin.request('update_activity',post=True,scope='event',id=aid,**fields)
     def invalid(**fields): return superadmin.request('update_activity',post=True,status=400,scope='event',id=aid,**fields)
-    invalid(mandatory_year_groups='11'); invalid(included_student_ids='3'); invalid(included_student_ids='1',excluded_student_ids='1')
-    invalid(event_date='2026-02-30'); invalid(year_groups='',mandatory_year_groups='',manual_student_ids=''); invalid(student_ids='1')
+    invalid(roster_exclusions='3'); invalid(manual_student_ids='1',roster_exclusions='1')
+    invalid(event_date='2026-02-30'); invalid(year_groups='',manual_student_ids=''); invalid(student_ids='1')
     invalid(manual_student_ids='999999')
     superadmin.request('update_activity_student',post=True,status=400,scope='event',activity_id=aid,student_id=1,mandatory=0)
     superadmin.request('toggle_attendance',post=True,status=400,scope='event',activity_id=aid,student_id=1,session_index=2,present=1)
     superadmin.request('update_activity_student',post=True,scope='event',activity_id=aid,student_id=1,note='Event note')
     superadmin.request('toggle_attendance',post=True,scope='event',activity_id=aid,student_id=1,present=1)
-    edit(excluded_student_ids='1',included_student_ids='2')
-    assert activity()['student_meta']['1']==dict(mandatory=0,note='Event note')
-    assert activity()['student_meta']['2']['mandatory']==1
-    edit(excluded_student_ids='',included_student_ids='1',mandatory_year_groups='')
-    assert activity()['student_meta']['1']['mandatory']==1
-    edit(included_student_ids='',mandatory_year_groups='9')
+    edit(roster_exclusions='1')
+    assert activity()['student_ids']==[2]
+    edit(roster_exclusions='')
+    assert activity()['student_meta']['1']['note']=='Event note'
     sid=admin.request('create_student',post=True,name='New Joiner',year_group=9)['id']
     assert sid in activity()['student_ids']
     admin.request('update_student',post=True,id=sid,name='New Joiner',year_group=11)
@@ -171,13 +169,13 @@ $db->exec("INSERT INTO attendance (student_id,activity_id,week_start,session_ind
     assert activity()['participants']==frozen
     edit(description='Description only')
     assert activity()['participants']==frozen
-    edit(mandatory_year_groups='10')
+    edit(manual_student_ids='1,2')
     assert next(p for p in activity()['participants'] if p['id']==1)['name']=='Changed Directory'
     edit(event_date=today)
     admin.request('update_student',post=True,id=1,name='Legacy Student',year_group=9)
     assert 1 in activity()['student_ids'] and activity()['student_meta']['1']['mandatory']==0
     assert superadmin.request('get_student_stats',scope='event',id=1)['stats']['total']==1
-    edit(mandatory_year_groups='9')
+    edit(manual_student_ids='2')
     assert activity()['student_meta']['1']['note']=='Event note'
     assert superadmin.request('get_attendance',scope='event',activity_id=aid)['attendance']['1']['1']==1
     edit(event_date=future)
@@ -187,24 +185,23 @@ $db->exec("INSERT INTO attendance (student_id,activity_id,week_start,session_ind
     assert sorted(activity()['student_ids'])==[1,2]
     assert all(not p['mandatory'] for p in activity()['participants'] if p['active'])
     # Manual assignments span all years and survive year changes and synchronization.
-    edit(manual_student_ids='1,3',included_student_ids='3')
+    edit(manual_student_ids='1,3')
     assert sorted(activity()['student_ids'])==[1,2,3]
-    assert activity()['student_meta']['3']['mandatory']==1
+    assert 3 in activity()['student_ids']
     admin.request('update_student',post=True,id=3,name='Year Eleven',year_group=12)
     assert 3 in activity()['manual_student_ids'] and 3 in activity()['student_ids']
-    assert activity()['student_meta']['3']['mandatory']==1
+    assert 3 in activity()['student_ids']
     edit(year_groups='9')
     assert sorted(activity()['student_ids'])==[1,3]
-    edit(excluded_student_ids='3',included_student_ids='')
-    assert activity()['student_meta']['3']['mandatory']==0
-    edit(manual_student_ids='1',excluded_student_ids='')
+    invalid(roster_exclusions='3')
+    edit(manual_student_ids='1')
     assert 3 not in activity()['student_ids']
     edit(year_groups='9,10')
     admin.request('update_student',post=True,id=3,name='Year Eleven',year_group=11)
-    manual_only=superadmin.request('create_activity',post=True,scope='event',name='Individual invitation',event_date=future,manual_student_ids='3',included_student_ids='3')['id']
+    manual_only=superadmin.request('create_activity',post=True,scope='event',name='Individual invitation',event_date=future,manual_student_ids='3')['id']
     manual_event=next(a for a in superadmin.request('get_state',scope='event')['activities'] if a['id']==manual_only)
     assert manual_event['year_groups']==[] and manual_event['student_ids']==[3]
-    assert manual_event['student_meta']['3']['mandatory']==1
+    assert not manual_event['student_meta']['3']['mandatory']
     print('PASS: cross-year manual assignment, persistence after year changes, attendance overrides and manual-only events')
     for scope in ['normal','whole_school','event']:
         assert superadmin.request('get_stats',scope=scope)['stats']['students']=={'1':1}
@@ -290,18 +287,17 @@ echo 'PASS: configuration diagnoses';
     # Nullable characteristics, partial edits and import semantics.
     def students(): return admin.request('get_students')['students']
     def student(sid): return next(s for s in students() if s['id']==sid)
-    assert all(student(1)[field] is None for field in ['pp','fsm_ever','gender','sen_status'])
-    admin.request('update_student',post=True,id=1,name='Legacy Student',year_group=9,pp='T',fsm_ever='F',gender='O',sen_status='Special Educational Needs')
-    assert {key:student(1)[key] for key in ['pp','fsm_ever','gender','sen_status']} == dict(pp=1,fsm_ever=0,gender='O',sen_status='sen')
-    admin.request('update_student',post=True,id=1,name='Legacy Student',year_group=9)
-    assert student(1)['pp']==1 and student(1)['sen_status']=='sen'
-    admin.request('update_student',post=True,id=1,name='Legacy Student',year_group=9,pp='',sen_status='')
-    assert student(1)['pp'] is None and student(1)['sen_status'] is None
+    hidden={'pp','fsm_ever','sen_status'}
+    assert hidden.isdisjoint(student(1))
+    db_sql("UPDATE er_feature_test.students SET pp=1,fsm_ever=0,sen_status='sen' WHERE id=1;")
+    admin.request('update_student',post=True,id=1,name='Legacy Student',year_group=9,pp='',fsm_ever='T',sen_status='none',gender='O')
+    assert hidden.isdisjoint(student(1)) and student(1)['gender']=='O'
+    assert '1\t0\tsen' in db_sql("SELECT pp,fsm_ever,sen_status FROM er_feature_test.students WHERE id=1;")
     for client in [head,teacher]:
         client.request('update_student',post=True,id=1,activity_id=nid,name='Legacy Student',year_group=9,pp='F',gender='F')
         client.request('update_student',post=True,status=403,id=3,activity_id=nid,name='Year Eleven',year_group=11,pp='T')
         client.request('import_students',post=True,status=403,rows='[]')
-    for field,value in [('pp','yes'),('fsm_ever','unknown'),('gender','X'),('sen_status','maybe')]:
+    for field,value in [('gender','X')]:
         admin.request('update_student',post=True,status=400,id=1,name='Legacy Student',year_group=9,**{field:value})
     auto=superadmin.request('create_activity',post=True,scope='event',name='Import register',event_date=future,year_groups='9',mandatory_year_groups='9')['id']
     existing=student(1).copy()
@@ -329,13 +325,16 @@ echo 'PASS: configuration diagnoses';
     imported=students()
     blank=next(s for s in imported if s['name']=='Import Blank')
     missing=next(s for s in imported if s['name']=='Import Missing')
-    assert blank['sen_status']=='none' and missing['sen_status'] is None and blank['pp'] is None
+    assert all(hidden.isdisjoint(s) for s in imported)
+    assert db_sql("SELECT COUNT(*) FROM er_feature_test.students WHERE id<>1 AND (pp IS NOT NULL OR fsm_ever IS NOT NULL OR sen_status IS NOT NULL);").strip().splitlines()[-1]=='0'
     register=next(a for a in superadmin.request('get_state',scope='event')['activities'] if a['id']==auto)
     assert blank['id'] in register['student_ids'] and missing['id'] in register['student_ids']
     superadmin.request('import_students',post=True,rows=json.dumps([dict(name='Super Import',year_group=9,gender='O')]))
     assert admin.request('get_stats')['stats']['students']=={'1':1}
-    print('PASS: student characteristics, preservation/clearing, SEN variants, create-only atomic imports, permissions and roster synchronization')
+    print('PASS: hidden characteristics, preserved historical values, create-only atomic imports, permissions and roster synchronization')
     print('PASS: migration preservation/idempotency, role/API boundaries, event rules, frozen registers, rescheduling, archive immutability, historical attendance, scoped reports, inherited permissions')
+    if os.getenv('RUN_BROWSER_TESTS'):
+        subprocess.run(['node','tests/events-browser.cjs'],check=True)
     print('Test app retained at '+BASE if os.getenv('KEEP_TEST_APP') else 'Removing disposable test app and database')
 finally:
     if not os.getenv('KEEP_TEST_APP'):

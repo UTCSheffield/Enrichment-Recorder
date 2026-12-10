@@ -90,7 +90,7 @@ class ApiController {
             switch ($action) {
                 case 'get_state':
                     echo json_encode([
-                        'students' => $scope === 'whole_school' ? $this->db->query('SELECT * FROM archived_students ORDER BY name')->fetchAll() : Student::getAll($this->db),
+                        'students' => $scope === 'whole_school' ? $this->db->query('SELECT id,name,year_group FROM archived_students ORDER BY name')->fetchAll() : Student::getAll($this->db),
                         'report_students' => $scope === 'event' ? $this->eventReportStudents() : [],
                         'school_student_count' => (int)$this->db->query('SELECT COUNT(*) FROM students')->fetchColumn(),
                         'today' => Event::today(),
