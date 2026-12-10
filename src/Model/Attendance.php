@@ -20,6 +20,7 @@ class Attendance {
         fputcsv($out, ['Student Name', ...array_map($safeLabel, array_values($activities)), 'Total Sessions Attended'], ',', '"', '', "\r\n");
         foreach ($db->query('SELECT id, name FROM students ORDER BY name, id') as $student) {
             $sessions = $byStudent[$student['id']] ?? [];
+            if (!$sessions) continue;
             $row = [$safeLabel($student['name'])];
             foreach ($activities as $id => $name) $row[] = $sessions[$id] ?? 0;
             $row[] = array_sum($sessions);
