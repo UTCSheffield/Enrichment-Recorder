@@ -26,6 +26,11 @@ class BackupController {
         $db = null;
         $locks = [];
         try {
+            if ($action === 'restore') {
+                if (($_SERVER['HTTP_X_CONFIRM_RESTORE'] ?? '') !== 'replace-all-data') throw new \RuntimeException('Restore confirmation required.');
+                $file = file_get_contents('php://input', false, null, 0, Backup::MAX_BYTES + 1);
+                if ($file === false || $file === '') throw new \RuntimeException('No backup data received. Select the backup file again.');
+            }
             $db = Database::getConnection(false);
             foreach (['er_schema_migration', 'er_roster_write'] as $lock) {
                 if (!$db->query("SELECT GET_LOCK('$lock', 10)")->fetchColumn()) throw new \RuntimeException('Another database change is in progress. Please retry.');
@@ -36,8 +41,6 @@ class BackupController {
                 header('Content-Disposition: attachment; filename="enrichment-backup-' . gmdate('Y-m-d-His') . '.json"');
                 echo $file;
             } else {
-                if (($_SERVER['HTTP_X_CONFIRM_RESTORE'] ?? '') !== 'replace-all-data') throw new \RuntimeException('Restore confirmation required.');
-                $file = file_get_contents('php://input', false, null, 0, Backup::MAX_BYTES + 1);
                 Backup::restore($db, $file);
                 echo json_encode(['ok' => true]);
             }

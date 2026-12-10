@@ -45,6 +45,30 @@ class Backup {
         }
     }
 
+    private static function insertRows(PDO $db, string $quotedTable, array $rows, int $packetLimit): void {
+        $columns = array_keys($rows[0]);
+        $prefix = 'INSERT INTO ' . $quotedTable . ' (' . implode(',', array_map([self::class, 'quote'], $columns)) . ') VALUES ';
+        $tuple = '(' . implode(',', array_fill(0, count($columns), '?')) . ')';
+        $values = [];
+        $count = 0;
+        $bytes = strlen($prefix);
+        foreach ($rows as $row) {
+            // Allow for delimiters, quotes and worst-case escaping by PDO.
+            $rowBytes = strlen($tuple) + 1;
+            foreach ($row as $value) $rowBytes += 4 + 2 * strlen((string)$value);
+            if ($count && ($count >= 250 || $bytes + $rowBytes > $packetLimit)) {
+                $db->prepare($prefix . implode(',', array_fill(0, $count, $tuple)))->execute($values);
+                $count = 0;
+                $values = [];
+                $bytes = strlen($prefix);
+            }
+            array_push($values, ...array_values($row));
+            $count++;
+            $bytes += $rowBytes;
+        }
+        $db->prepare($prefix . implode(',', array_fill(0, $count, $tuple)))->execute($values);
+    }
+
     public static function restore(PDO $db, string $file): void {
         if (strlen($file) > self::MAX_BYTES) throw new RuntimeException('Backup exceeds the 128 MiB limit.');
         $envelope = json_decode($file, true, 512, JSON_THROW_ON_ERROR);
@@ -68,15 +92,14 @@ class Backup {
         if ($db->query('SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE()')->fetchColumn()) throw new RuntimeException('This database has custom foreign keys; restore requires a database administrator.');
         $db->exec("SET time_zone = '+00:00'");
         $db->exec("SET SESSION sql_mode = 'STRICT_ALL_TABLES,NO_AUTO_VALUE_ON_ZERO,NO_ENGINE_SUBSTITUTION'");
+        $packetLimit = min(512 * 1024, (int)$db->query('SELECT @@max_allowed_packet')->fetchColumn() - 1);
         $db->beginTransaction();
         try {
             foreach ($tables as $name => $table) {
                 $quoted = self::quote($name);
                 $db->exec('DELETE FROM ' . $quoted);
                 if (!$table['rows']) continue;
-                $columns = array_keys($table['rows'][0]);
-                $insert = $db->prepare('INSERT INTO ' . $quoted . ' (' . implode(',', array_map([self::class, 'quote'], $columns)) . ') VALUES (' . implode(',', array_fill(0, count($columns), '?')) . ')');
-                foreach ($table['rows'] as $row) $insert->execute(array_values($row));
+                self::insertRows($db, $quoted, $table['rows'], $packetLimit);
             }
             $db->commit();
         } catch (\Throwable $e) {

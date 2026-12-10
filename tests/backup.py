@@ -80,6 +80,28 @@ login_tables=payload['tables']
 for table in login_tables.values(): table['rows']=sorted(table['rows'],key=lambda r:json.dumps(r,sort_keys=True))
 assert login_tables==expected, 'Login-page backup differs from Super Admin backup'
 print('PASS: login-page backup matches Super Admin backup for every table and column')
+# A backup with many small rows should take only a handful of INSERTs.
+many_rows=json.loads(envelope['payload'])
+attendance=many_rows['tables']['attendance']['rows']
+sample=attendance[0]
+for i in range(1,1351):
+    attendance.append(dict(sample,id=100000+i,student_id=100000+i))
+large_file=repack(envelope,many_rows)
+superadmin.call('restore',large_file)
+many_expected=snapshot(superadmin)
+for table in many_rows['tables'].values():
+    table['rows'].sort(key=lambda row: json.dumps(row,sort_keys=True))
+assert many_expected==many_rows['tables']
+inserts=int(php('''require "src/Backup.php";
+$file=App\\Backup::download($db);
+App\\Backup::restore($db,$file);
+echo $db->query("SHOW SESSION STATUS LIKE 'Com_insert'")->fetch(PDO::FETCH_NUM)[1];'''))
+assert 0 < inserts < 50, f'Restore used {inserts} INSERTs for {len(attendance)} attendance records'
+attendance.append(attendance[0])
+superadmin.call('restore',repack(envelope,many_rows),status=400)
+assert snapshot(superadmin)==many_expected, 'A duplicate in a later batch must roll back the restore'
+superadmin.call('restore', original)
+print(f'PASS: multi-batch restore used {inserts} INSERTs and rolled back on a late duplicate')
 # Change every table, restore and compare every column of every row.
 php('foreach ($db->query("SHOW TABLES")->fetchAll(PDO::FETCH_COLUMN) as $t) $db->exec("DELETE FROM `$t`");')
 empty_file,_=superadmin.call('backup')

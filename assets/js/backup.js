@@ -12,7 +12,10 @@
         });
         if (!response.ok) {
             const error = await response.json().catch(() => ({}));
-            throw new Error(error.error || `Request failed (${response.status}).`);
+            if (action === 'restore' && !error?.error && response.status >= 500) {
+                throw new Error(`The server returned HTTP ${response.status} without confirming the restore. Reload and check your records before trying again.`);
+            }
+            throw new Error(error?.error || `Request failed (${response.status}).`);
         }
         return response;
     }
@@ -44,10 +47,16 @@
         busy(true);
         status.textContent = 'Restoring all data. Please keep this page open…';
         try {
-            await request('restore', file);
+            const response = await request('restore', file);
+            const result = await response.json().catch(() => null);
+            if (result?.ok !== true) throw new Error('The server did not confirm the restore. Reload and check your records before trying again.');
             alert('Restore complete. All data has been restored. The page will now reload.');
             location.reload();
-        } catch (error) { status.textContent = error.message; }
+        } catch (error) {
+            status.textContent = error instanceof TypeError
+                ? 'Connection lost before the server confirmed the restore. Reload and check your records before trying again.'
+                : error.message;
+        }
         finally { busy(false); }
     });
 })();
