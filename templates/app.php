@@ -649,7 +649,7 @@ if ($role === 'head') $roleLabel = 'Head of Subject';
 <script src="/assets/js/student-csv.js?v=1" defer></script>
 <script src="/assets/js/student-picker.js?v=1" defer></script>
 <script src="/assets/js/event-form.js?v=3" defer></script>
-<script src="/assets/js/app.js?v=8" defer></script>
+<script src="/assets/js/app.js?v=9" defer></script>
 <script src="/assets/js/backup.js?v=2" defer></script>
 <script src="/assets/js/auth-check.js?v=2" defer></script>
 </body>

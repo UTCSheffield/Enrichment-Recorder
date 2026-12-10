@@ -417,9 +417,9 @@
                 <td><button class="btn-sm download-yg-btn" data-yg="${yg}">Download CSV</button></td>
             `;
             
-            tr.querySelector('.download-yg-btn').onclick = async (e) => {
+            tr.querySelector('.download-yg-btn').onclick = (e) => {
                 e.stopPropagation();
-                await downloadYearGroupCsv(yg);
+                window.location.assign('/?' + new URLSearchParams({ action: 'download_year_report', year_group: yg, scope: activityScope }));
             };
             
             statsYearGroupsTable.appendChild(tr);
@@ -454,13 +454,6 @@
         if (res.error) return alert(res.error);
         processAndDownloadCsv(res.data.map(row => ({...row, count: row.attended})), 'Attendance_Report.csv');
     });
-
-    async function downloadYearGroupCsv(yearGroup) {
-        const res = await api('get_year_group_export', 'GET', { year_group: yearGroup });
-        if (res.stale) return;
-        if (res.error) return alert(res.error);
-        processAndDownloadCsv(res.data, `Year_${yearGroup}_Report.csv`);
-    }
 
     async function downloadDepartmentCsv(department) {
         const res = await api('get_department_export', 'GET', { department: department });

@@ -70,13 +70,25 @@ if ($action) {
         exit;
     }
 
-    if ($action === 'download_school_report') {
+    if ($action === 'download_school_report' || $action === 'download_year_report') {
+        $year = null;
+        $scope = 'normal';
+        $filename = 'Whole_School_Attendance.csv';
+        if ($action === 'download_year_report') {
+            $year = filter_var($_GET['year_group'] ?? null, FILTER_VALIDATE_INT);
+            $scope = $_GET['scope'] ?? 'normal';
+            if (!$year || $year < 1 || !in_array($scope, ['normal', 'event', 'whole_school'], true)) {
+                http_response_code(400);
+                exit('Invalid year group or report type');
+            }
+            $filename = "{$scope}_Year_{$year}_Report.csv";
+        }
         $db = \App\Database::getConnection(false);
         $db->beginTransaction();
         header('Content-Type: text/csv; charset=utf-8');
-        header('Content-Disposition: attachment; filename="Whole_School_Attendance.csv"');
+        header('Content-Disposition: attachment; filename="' . $filename . '"');
         header('Cache-Control: no-store');
-        \App\Model\Attendance::writeSchoolReport($db, fopen('php://output', 'wb'));
+        \App\Model\Attendance::writeSchoolReport($db, fopen('php://output', 'wb'), $year, $scope);
         $db->commit();
         exit;
     }
